@@ -1,0 +1,51 @@
+# Central configuration. Override locally with config.local.yaml (gitignored).
+
+paths:
+  data_dir: data
+  db: data/market.db
+  option_chains: data/option_chains
+  reports_dir: reports
+  models_dir: models
+
+collection:
+  # option underlying -> futures contract it is mapped to
+  option_underlyings: {SPX: ES=F, SPY: ES=F}
+  # futures contract -> volume-profile bin width (index points)
+  futures: {ES=F: 1.0, NQ=F: 5.0}
+  macro_tickers: {vix: "^VIX", rate_13w: "^IRX", rate_5y: "^FVX", rate_10y: "^TNX", rate_30y: "^TYX"}
+  dividend_yield: {SPX: 0.012, SPY: 0.012, QQQ: 0.006, NDX: 0.006}
+  max_dte_days: 60
+  value_area_pct: 0.70
+  premarket_snapshot_ny: "08:50"   # snapshot only uses data available at this New York time
+
+features:
+  future: ES=F
+  break_threshold_pct: 0.10       # a touch "breaks" if a 5m close is >= 0.10% beyond the level ...
+  horizon_bars: 12                # ... within 12 five-minute bars (60 min); otherwise it "holds"
+  confluence_pct: 0.10
+  riemann_band_pct: 0.20
+  min_bars_before_touch: 3
+
+walk_forward:
+  min_train_days: 30
+  test_block_days: 5
+  embargo_days: 0                 # labels never cross sessions, so 0 is safe; raise it to be extra strict
+  calibrate: true                 # Platt scaling on the last slice of each training window
+  calibration_fraction: 0.25
+  feature_set: all                # base | physics_simple | all
+
+models:
+  random_seed: 42
+  mlp:
+    hidden: [32, 16]
+    dropout: 0.3
+    weight_decay: 0.01            # L2 penalty
+    lr: 0.003
+    batch_size: 32
+    max_epochs: 300
+    patience: 20
+    val_fraction: 0.2             # time-ordered tail of the training window (never a random split)
+    n_seeds: 3
+  random_forest: {n_estimators: 300, min_samples_leaf: 5, max_depth: 6}
+  gradient_boosting: {max_depth: 3, learning_rate: 0.05, max_iter: 200}
+  logistic: {C: 1.0}
